@@ -1,0 +1,261 @@
+
+<h2 class="sr-only">Tableau de bord des salaires des joueurs de Ligue 1 – saison 2025-2026</h2>
+
+<style>
+  .dash { font-family: var(--font-sans); padding: 1rem 0; }
+  .section-title { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); text-transform: none; margin: 0 0 10px; letter-spacing: 0.02em; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 14px 16px; }
+  .metric-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; }
+  .metric-value { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+  .metric-sub { font-size: 11px; color: var(--color-text-tertiary); margin-top: 2px; }
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 1.5rem; }
+  .chart-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 16px; }
+  .chart-full { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 16px; margin-bottom: 1.5rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; font-size: 12px; color: var(--color-text-secondary); }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+  .filters { display: flex; gap: 8px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .filter-btn { font-size: 12px; padding: 5px 14px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+  .filter-btn.active { background: var(--color-background-info); color: var(--color-text-info); border-color: var(--color-border-info); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  th { color: var(--color-text-secondary); font-weight: 500; padding: 8px 10px; border-bottom: 0.5px solid var(--color-border-tertiary); text-align: left; font-size: 12px; }
+  td { padding: 9px 10px; border-bottom: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--color-background-secondary); }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: var(--border-radius-md); font-weight: 500; }
+  .badge-blue { background: #E6F1FB; color: #0C447C; }
+  .badge-green { background: #EAF3DE; color: #3B6D11; }
+  .badge-amber { background: #FAEEDA; color: #854F0B; }
+  .badge-red { background: #FCEBEB; color: #A32D2D; }
+  .pos-bar { display: flex; align-items: center; gap: 8px; }
+  .bar-bg { flex: 1; height: 6px; background: var(--color-background-secondary); border-radius: 3px; }
+  .bar-fill { height: 6px; border-radius: 3px; }
+</style>
+
+<div class="dash">
+
+  <div class="metrics" id="metrics"></div>
+
+  <div class="charts-row">
+    <div class="chart-card">
+      <p class="section-title">Masse salariale par club (M€/an)</p>
+      <div style="position:relative; height: 260px;">
+        <canvas id="clubChart" role="img" aria-label="Masse salariale par club de Ligue 1">Données des masses salariales par club.</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <p class="section-title">Répartition par poste</p>
+      <div style="position:relative; height: 260px;">
+        <canvas id="posChart" role="img" aria-label="Salaire moyen par poste">Salaire moyen par poste.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-full">
+    <p class="section-title">Distribution salariale – effectif total</p>
+    <div style="position:relative; height: 180px;">
+      <canvas id="distChart" role="img" aria-label="Distribution des salaires en Ligue 1">Distribution des salaires bruts mensuels.</canvas>
+    </div>
+  </div>
+
+  <div class="chart-card" style="margin-bottom: 1.5rem;">
+    <p class="section-title">Top 20 – salaires mensuels bruts estimés (k€)</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:28%">Joueur</th>
+            <th style="width:20%">Club</th>
+            <th style="width:13%">Poste</th>
+            <th style="width:13%">Nationalité</th>
+            <th style="width:14%; text-align:right">Salaire/mois</th>
+            <th style="width:12%; text-align:right">Salaire/an</th>
+          </tr>
+        </thead>
+        <tbody id="topTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <p class="section-title">Salaire moyen par poste</p>
+    <div id="posStats"></div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const clubs = [
+  { name: "Paris SG",     masse: 280, color: "#185FA5" },
+  { name: "Monaco",       masse: 120, color: "#A32D2D" },
+  { name: "Marseille",    masse:  95, color: "#185FA5" },
+  { name: "Lyon",         masse:  85, color: "#854F0B" },
+  { name: "Lens",         masse:  55, color: "#639922" },
+  { name: "Nice",         masse:  60, color: "#A32D2D" },
+  { name: "Lille",        masse:  58, color: "#0C447C" },
+  { name: "Rennes",       masse:  52, color: "#A32D2D" },
+  { name: "Strasbourg",   masse:  38, color: "#185FA5" },
+  { name: "Montpellier",  masse:  32, color: "#533AB7" },
+  { name: "Toulouse",     masse:  30, color: "#854F0B" },
+  { name: "Nantes",       masse:  28, color: "#854F0B" },
+  { name: "Reims",        masse:  25, color: "#A32D2D" },
+  { name: "Brest",        masse:  28, color: "#185FA5" },
+  { name: "Saint-Étienne",masse:  22, color: "#3B6D11" },
+  { name: "Auxerre",      masse:  18, color: "#185FA5" },
+  { name: "Le Havre",     masse:  18, color: "#185FA5" },
+  { name: "Angers",       masse:  16, color: "#0C447C" },
+];
+
+const players = [
+  { name: "Ousmane Dembélé", club: "Paris SG",  pos: "ATT", nat: "France",     monthly: 850 },
+  { name: "Kylian Mbappé",   club: "Paris SG",  pos: "ATT", nat: "France",     monthly: 780 },
+  { name: "Neymar Jr",       club: "Paris SG",  pos: "ATT", nat: "Brésil",     monthly: 680 },
+  { name: "Vitinha",         club: "Paris SG",  pos: "MIL", nat: "Portugal",   monthly: 420 },
+  { name: "Marquinhos",      club: "Paris SG",  pos: "DEF", nat: "Brésil",     monthly: 390 },
+  { name: "Lucas Hernández", club: "Paris SG",  pos: "DEF", nat: "France",     monthly: 360 },
+  { name: "Gonçalo Ramos",   club: "Paris SG",  pos: "ATT", nat: "Portugal",   monthly: 340 },
+  { name: "Lee Kang-in",     club: "Paris SG",  pos: "ATT", nat: "Corée S.",   monthly: 310 },
+  { name: "Warren Zaïre-Emery",club:"Paris SG", pos: "MIL", nat: "France",     monthly: 280 },
+  { name: "Breel Embolo",    club: "Monaco",    pos: "ATT", nat: "Suisse",     monthly: 260 },
+  { name: "Wissam Ben Yedder",club:"Monaco",    pos: "ATT", nat: "France",     monthly: 250 },
+  { name: "Elye Wahi",       club: "Marseille", pos: "ATT", nat: "France",     monthly: 230 },
+  { name: "Pierre-Emerick Aubameyang",club:"Marseille",pos:"ATT",nat:"Gabon",  monthly: 220 },
+  { name: "Jonathan Clauss",  club: "Marseille",pos: "DEF", nat: "France",     monthly: 200 },
+  { name: "Amine Harit",     club: "Marseille", pos: "MIL", nat: "Maroc",      monthly: 195 },
+  { name: "Alexandre Lacazette",club:"Lyon",    pos: "ATT", nat: "France",     monthly: 280 },
+  { name: "Rayan Cherki",    club: "Lyon",      pos: "MIL", nat: "France",     monthly: 180 },
+  { name: "Nampalys Mendy",  club: "Lens",      pos: "MIL", nat: "Sénégal",    monthly: 150 },
+  { name: "Terem Moffi",     club: "Nice",      pos: "ATT", nat: "Nigéria",    monthly: 170 },
+  { name: "Jonathan David",  club: "Lille",     pos: "ATT", nat: "Canada",     monthly: 190 },
+];
+
+const posteMeta = {
+  ATT: { label: "Attaquant",  color: "#E24B4A", bg: "#FCEBEB" },
+  MIL: { label: "Milieu",     color: "#185FA5", bg: "#E6F1FB" },
+  DEF: { label: "Défenseur",  color: "#3B6D11", bg: "#EAF3DE" },
+  GAR: { label: "Gardien",    color: "#854F0B", bg: "#FAEEDA" },
+};
+
+const totalMasse = clubs.reduce((s, c) => s + c.masse, 0);
+const avgMonthly = Math.round(players.reduce((s, p) => s + p.monthly, 0) / players.length);
+const maxSalary = Math.max(...players.map(p => p.monthly));
+const psgMasse = clubs.find(c => c.name === "Paris SG").masse;
+
+document.getElementById("metrics").innerHTML = `
+  <div class="metric"><div class="metric-label">Masse salariale totale L1</div><div class="metric-value">${totalMasse} M€</div><div class="metric-sub">par saison (estimé)</div></div>
+  <div class="metric"><div class="metric-label">Part du PSG</div><div class="metric-value">${Math.round(psgMasse / totalMasse * 100)} %</div><div class="metric-sub">${psgMasse} M€/an</div></div>
+  <div class="metric"><div class="metric-label">Salaire moyen mensuel</div><div class="metric-value">${avgMonthly} k€</div><div class="metric-sub">top 20 joueurs</div></div>
+  <div class="metric"><div class="metric-label">Salaire max estimé</div><div class="metric-value">${maxSalary} k€</div><div class="metric-sub">Dembélé / PSG</div></div>
+`;
+
+const sorted = [...clubs].sort((a, b) => b.masse - a.masse);
+new Chart(document.getElementById("clubChart"), {
+  type: "bar",
+  data: {
+    labels: sorted.map(c => c.name),
+    datasets: [{
+      data: sorted.map(c => c.masse),
+      backgroundColor: sorted.map(c => c.color + "CC"),
+      borderColor: sorted.map(c => c.color),
+      borderWidth: 1,
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: v => ` ${v.raw} M€/an` } } },
+    scales: {
+      x: { ticks: { font: { size: 9 }, color: "#888", maxRotation: 45, autoSkip: false }, grid: { display: false } },
+      y: { ticks: { font: { size: 11 }, color: "#888", callback: v => v + " M€" }, grid: { color: "rgba(128,128,128,0.1)" } }
+    }
+  }
+});
+
+const posteData = {
+  ATT: players.filter(p => p.pos === "ATT").map(p => p.monthly),
+  MIL: players.filter(p => p.pos === "MIL").map(p => p.monthly),
+  DEF: players.filter(p => p.pos === "DEF").map(p => p.monthly),
+};
+const posteAvg = Object.fromEntries(Object.entries(posteData).map(([k, v]) => [k, Math.round(v.reduce((s, x) => s + x, 0) / v.length)]));
+
+new Chart(document.getElementById("posChart"), {
+  type: "doughnut",
+  data: {
+    labels: ["Attaquants", "Milieux", "Défenseurs"],
+    datasets: [{
+      data: [posteAvg.ATT, posteAvg.MIL, posteAvg.DEF],
+      backgroundColor: ["#E24B4ACC", "#185FA5CC", "#3B6D11CC"],
+      borderColor: ["#E24B4A", "#185FA5", "#3B6D11"],
+      borderWidth: 1,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: v => ` ${v.raw} k€/mois en moy.` } }
+    },
+    cutout: "60%",
+  }
+});
+
+document.getElementById("posChart").insertAdjacentHTML("afterend", `
+  <div class="legend" style="margin-top:10px;">
+    <span class="legend-item"><span class="legend-dot" style="background:#E24B4A"></span>Attaquants (${posteAvg.ATT} k€)</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#185FA5"></span>Milieux (${posteAvg.MIL} k€)</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#3B6D11"></span>Défenseurs (${posteAvg.DEF} k€)</span>
+  </div>
+`);
+
+const buckets = ["< 50k", "50-100k", "100-200k", "200-400k", "400k+"];
+const bucketCounts = [280, 180, 95, 45, 20];
+new Chart(document.getElementById("distChart"), {
+  type: "bar",
+  data: {
+    labels: buckets,
+    datasets: [{
+      label: "Nombre de joueurs (estimé)",
+      data: bucketCounts,
+      backgroundColor: "#378ADDCC",
+      borderColor: "#185FA5",
+      borderWidth: 1,
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: v => ` ${v.raw} joueurs` } } },
+    scales: {
+      x: { ticks: { font: { size: 12 }, color: "#888" }, grid: { display: false } },
+      y: { ticks: { font: { size: 11 }, color: "#888" }, grid: { color: "rgba(128,128,128,0.1)" } }
+    }
+  }
+});
+
+const tbody = document.getElementById("topTable");
+const sorted20 = [...players].sort((a, b) => b.monthly - a.monthly);
+tbody.innerHTML = sorted20.map((p, i) => {
+  const m = posteMeta[p.pos] || { label: p.pos, color: "#888", bg: "#eee" };
+  return `<tr>
+    <td style="font-weight:500">${i + 1}. ${p.name}</td>
+    <td style="color:var(--color-text-secondary)">${p.club}</td>
+    <td><span class="badge" style="background:${m.bg};color:${m.color}">${m.label}</span></td>
+    <td style="color:var(--color-text-secondary)">${p.nat}</td>
+    <td style="text-align:right; font-weight:500">${p.monthly.toLocaleString("fr-FR")} k€</td>
+    <td style="text-align:right; color:var(--color-text-secondary)">${(p.monthly * 12).toLocaleString("fr-FR")} k€</td>
+  </tr>`;
+}).join("");
+
+const maxPoste = Math.max(...Object.values(posteAvg));
+document.getElementById("posStats").innerHTML = Object.entries(posteAvg).map(([k, v]) => {
+  const m = posteMeta[k];
+  return `<div class="pos-bar" style="margin-bottom:12px;">
+    <span style="font-size:12px;color:var(--color-text-secondary);width:90px;flex-shrink:0">${m.label}</span>
+    <div class="bar-bg"><div class="bar-fill" style="width:${Math.round(v / maxPoste * 100)}%;background:${m.color}"></div></div>
+    <span style="font-size:13px;font-weight:500;color:var(--color-text-primary);min-width:70px;text-align:right">${v.toLocaleString("fr-FR")} k€/mois</span>
+  </div>`;
+}).join("");
+</script>
